@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' blob: data: https://tessdata.projectnaptha.com https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self';"
+    />
+    <meta name="theme-color" content="#1E293B" />
+    <meta
+      name="description"
+      content="Purti is a local-first legal document automation platform that extracts information from supporting records, identifies unanswered form fields, and completes DOCX documents inside your browser."
+    />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/icon-192.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <title>Purti — Legal Document Automation &amp; Guided Form Completion</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
