@@ -76,4 +76,53 @@ test.describe('Purti full user journey', () => {
     })
     await expect(page.getByRole('alert')).toContainText('Unsupported file type')
   })
+
+  test('moves focus to the next question on Enter and supports cross-section advance', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('button', { name: 'Start completing a document' }).click()
+    await page.getByRole('button', { name: 'Load sample' }).nth(1).click()
+    await expect(page.getByRole('heading', { name: 'Review what Purti found' })).toBeVisible()
+
+    await page.getByRole('button', { name: 'Continue to questionnaire' }).click()
+    await expect(page.getByRole('heading', { name: 'Guided Questionnaire' })).toBeVisible()
+
+    // Section 1: Applicant Details (5 fields)
+    const sectionHeading = page.locator('section h2')
+    const initialSectionTitle = (await sectionHeading.textContent()) ?? ''
+    const firstInput = page.locator('section input[type="text"], section input[type="tel"], section input[type="email"], section textarea, section select').first()
+    const secondInput = page.locator('section input[type="text"], section input[type="tel"], section input[type="email"], section textarea, section select').nth(1)
+
+    await firstInput.click()
+    await firstInput.fill('Aarav Sharma')
+    await firstInput.press('Enter')
+    await expect(secondInput).toBeFocused()
+
+    // Press Enter through remaining fields in Section 1 (Father's Name -> DOB -> Mobile -> Email -> Section 2 Address)
+    await page.locator('section h2', { hasText: initialSectionTitle }).waitFor({ state: 'visible' })
+    const sectionInputs = page.locator('section input[type="text"], section input[type="tel"], section input[type="email"], section textarea, section select')
+    const section1Count = await sectionInputs.count()
+    for (let i = 1; i < section1Count; i++) {
+      await sectionInputs.nth(i).press('Enter')
+    }
+    await expect(sectionHeading).not.toHaveText(initialSectionTitle)
+
+    // In Section 2 (Address & Contact), verify focus landed on Email first, then Enter moves to Address textarea
+    const emailInput = page.locator('section input[type="email"]').first()
+    await expect(emailInput).toBeFocused()
+    await emailInput.fill('aarav@example.com')
+    await emailInput.press('Enter')
+
+    const textarea = page.locator('section textarea').first()
+    await expect(textarea).toBeFocused()
+    await textarea.fill('Line 1')
+    await textarea.press('Shift+Enter')
+    await textarea.type('Line 2')
+    await expect(textarea).toBeFocused()
+    await expect(textarea).toHaveValue('Line 1\nLine 2')
+
+    // Plain Enter inside textarea advances to PIN Code
+    await textarea.press('Enter')
+    const pinInput = page.locator('section input[type="text"]').last()
+    await expect(pinInput).toBeFocused()
+  })
 })

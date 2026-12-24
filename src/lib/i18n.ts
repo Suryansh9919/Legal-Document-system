@@ -204,6 +204,7 @@ export const en = {
   'q.notAnsweredYet': 'Unanswered',
   'q.placeholder.text': 'Enter value…',
   'q.placeholder.select': 'Select an option…',
+  'q.enterHint': 'Press Enter to move to the next question (Shift+Enter for a new line in multi-line fields).',
 
   // Validation
   'validation.required': 'This field is marked as required.',
@@ -482,6 +483,7 @@ export const hi: Record<TranslationKey, string> = {
   'q.notAnsweredYet': 'अभी उत्तर नहीं दिया गया',
   'q.placeholder.text': 'मान दर्ज करें…',
   'q.placeholder.select': 'विकल्प चुनें…',
+  'q.enterHint': 'अगले प्रश्न पर जाने के लिए Enter दबाएँ (बहु-पंक्ति फ़ील्ड में नई पंक्ति के लिए Shift+Enter)।',
 
   // Validation
   'validation.required': 'यह फ़ील्ड आवश्यक है।',

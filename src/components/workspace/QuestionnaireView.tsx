@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import {
   AlertTriangle,
   ArrowLeft,
@@ -46,6 +46,23 @@ export function QuestionnaireView({
   const [onlyMissing, setOnlyMissing] = useState(false)
   const [openLocations, setOpenLocations] = useState<Set<string>>(new Set())
 
+  const inputRefs = useRef<Map<string, HTMLElement>>(new Map())
+  const pendingFocusFirstRef = useRef(false)
+  const finishButtonRef = useRef<HTMLButtonElement>(null)
+
+  const registerInputRef = useCallback((questionId: string, el: HTMLElement | null) => {
+    if (el) inputRefs.current.set(questionId, el)
+    else inputRefs.current.delete(questionId)
+  }, [])
+
+  const focusElement = useCallback((el: HTMLElement | null | undefined) => {
+    if (!el) return
+    el.focus({ preventScroll: true })
+    if (typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+  }, [])
+
   const totalQuestions = analysis.questions.length
   const totalAnswered = analysis.questions.filter((q) => Boolean(effectiveAnswers[q.id]?.value.trim())).length
 
@@ -62,6 +79,49 @@ export function QuestionnaireView({
     if (!onlyMissing) return currentGroup.questions
     return currentGroup.questions.filter((q) => !effectiveAnswers[q.id]?.value.trim())
   }, [currentGroup, onlyMissing, effectiveAnswers])
+
+  // Focus the first visible question after advancing to the next section via Enter
+  useEffect(() => {
+    if (!pendingFocusFirstRef.current) return
+    const first = visibleQuestions[0]
+    if (!first) {
+      pendingFocusFirstRef.current = false
+      focusElement(finishButtonRef.current)
+      return
+    }
+    const target = inputRefs.current.get(first.id)
+    if (target) {
+      pendingFocusFirstRef.current = false
+      focusElement(target)
+    }
+  }, [safeIdx, visibleQuestions, focusElement])
+
+  const handleAdvanceFrom = useCallback(
+    (questionId: string) => {
+      const idx = visibleQuestions.findIndex((q) => q.id === questionId)
+      if (idx !== -1 && idx < visibleQuestions.length - 1) {
+        const nextQuestion = visibleQuestions[idx + 1]
+        focusElement(inputRefs.current.get(nextQuestion.id))
+        return
+      }
+
+      // Move to the next section that has visible questions (skipping empty sections when onlyMissing is on)
+      for (let s = safeIdx + 1; s < groups.length; s++) {
+        const hasVisible = onlyMissing
+          ? groups[s].questions.some((q) => !effectiveAnswers[q.id]?.value.trim())
+          : groups[s].questions.length > 0
+        if (hasVisible) {
+          pendingFocusFirstRef.current = true
+          setActiveSectionIdx(s)
+          return
+        }
+      }
+
+      // Last question of the last section: focus the Review & download button
+      focusElement(finishButtonRef.current)
+    },
+    [visibleQuestions, safeIdx, groups, onlyMissing, effectiveAnswers, focusElement]
+  )
 
   const toggleLocation = (id: string) => {
     setOpenLocations((prev) => {
@@ -91,6 +151,7 @@ export function QuestionnaireView({
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-ink">{t('q.title')}</h1>
           <p className="text-sm text-ink-secondary mt-1">{t('q.subtitle')}</p>
+          <p className="text-xs text-ink-muted mt-1">{t('q.enterHint')}</p>
         </div>
         <div className="flex items-center gap-3 shrink-0">
           <span className="text-xs font-medium text-ink-secondary tabular-nums">
@@ -209,6 +270,8 @@ export function QuestionnaireView({
                   userSet={userAnswers[q.id]}
                   locationOpen={openLocations.has(q.id)}
                   onToggleLocation={() => toggleLocation(q.id)}
+                  onRegisterInput={registerInputRef}
+                  onAdvance={() => handleAdvanceFrom(q.id)}
                   onChange={(val, origin = 'user', prov) => onUpdateAnswer(q.id, val, origin, prov)}
                   onReject={(cand) => onRejectCandidate(q.id, cand)}
                 />
@@ -241,7 +304,7 @@ export function QuestionnaireView({
                 <ArrowRight className="w-4 h-4" />
               </Button>
             ) : (
-              <Button onClick={onGoToPreview}>
+              <Button ref={finishButtonRef} onClick={onGoToPreview}>
                 {t('q.finishReview')}
                 <ArrowRight className="w-4 h-4" />
               </Button>
@@ -259,6 +322,8 @@ interface QuestionCardProps {
   userSet?: AnswerEntry
   locationOpen: boolean
   onToggleLocation: () => void
+  onRegisterInput: (questionId: string, el: HTMLElement | null) => void
+  onAdvance: () => void
   onChange: (value: string, origin?: AnswerEntry['origin'], provenance?: AnswerEntry['provenance']) => void
   onReject: (candidate: CandidateMatch) => void
 }
@@ -269,6 +334,8 @@ function QuestionCard({
   userSet,
   locationOpen,
   onToggleLocation,
+  onRegisterInput,
+  onAdvance,
   onChange,
   onReject,
 }: QuestionCardProps) {
@@ -285,8 +352,18 @@ function QuestionCard({
     !validation.valid ? 'border-danger bg-danger-bg/20' : 'border-border-strong'
   )
 
+  const handleKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    if (e.key !== 'Enter') return
+    // Respect IME composition (e.g., Hindi/Devanagari transliteration confirmation)
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return
+    // Allow Shift+Enter to insert a newline in multi-line textareas
+    if (e.shiftKey && question.def.control === 'textarea') return
+    e.preventDefault()
+    onAdvance()
+  }
+
   return (
-    <Card className="p-4 md:p-5 space-y-3">
+    <Card className="p-4 md:p-5 space-y-3 transition-shadow focus-within:border-accent/60 focus-within:ring-1 focus-within:ring-accent/20">
       {/* Label row */}
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
         <div className="min-w-0">
@@ -326,18 +403,22 @@ function QuestionCard({
       <div>
         {question.def.control === 'textarea' ? (
           <textarea
+            ref={(el) => onRegisterInput(question.id, el)}
             id={inputId}
             rows={3}
             value={value}
             onChange={(e) => onChange(e.target.value, 'user')}
+            onKeyDown={handleKeyDown}
             placeholder={t('q.placeholder.text')}
             className={cn(inputBaseClass, 'py-2 resize-y')}
           />
         ) : question.def.control === 'select' || question.def.control === 'checkbox' ? (
           <select
+            ref={(el) => onRegisterInput(question.id, el)}
             id={inputId}
             value={value}
             onChange={(e) => onChange(e.target.value, 'user')}
+            onKeyDown={handleKeyDown}
             className={cn(inputBaseClass, 'h-10')}
           >
             <option value="">{t('q.placeholder.select')}</option>
@@ -353,10 +434,12 @@ function QuestionCard({
         ) : question.def.control === 'date' ? (
           <div className="flex flex-col sm:flex-row gap-2">
             <input
+              ref={(el) => onRegisterInput(question.id, el)}
               id={inputId}
               type="text"
               value={value}
               onChange={(e) => onChange(e.target.value, 'user')}
+              onKeyDown={handleKeyDown}
               placeholder="DD/MM/YYYY"
               className={cn(inputBaseClass, 'h-10 flex-1')}
             />
@@ -370,15 +453,18 @@ function QuestionCard({
                 const [y, m, d] = iso.split('-')
                 onChange(`${d}/${m}/${y}`, 'user')
               }}
+              onKeyDown={handleKeyDown}
               className="h-10 rounded-md border border-border-strong bg-surface px-2.5 text-xs text-ink-secondary focus:border-accent focus:outline-none"
             />
           </div>
         ) : (
           <input
+            ref={(el) => onRegisterInput(question.id, el)}
             id={inputId}
             type={question.def.control === 'email' ? 'email' : question.def.control === 'phone' ? 'tel' : 'text'}
             value={value}
             onChange={(e) => onChange(e.target.value, 'user')}
+            onKeyDown={handleKeyDown}
             placeholder={
               (lang === 'hi' ? question.def.placeholderHi : question.def.placeholderEn) ||
               t('q.placeholder.text')
