@@ -1,15 +1,18 @@
 /* Version-aware Purti Service Worker.
  * Caches ONLY static application shell assets — never user-uploaded documents.
  */
-const CACHE_NAME = 'purti-shell-v1';
+const CACHE_NAME = 'purti-shell-v2';
 const APP_SHELL = [
   '/',
   '/index.html',
   '/offline.html',
   '/manifest.webmanifest',
-  '/favicon.svg',
-  '/icon-192.svg',
-  '/icon-512.svg',
+  '/favicon.png',
+  '/apple-touch-icon.png',
+  '/purti-logo.png',
+  '/purti-mark.png',
+  '/icon-192.png',
+  '/icon-512.png',
 ];
 
 self.addEventListener('install', (event) => {

@@ -1,6 +1,6 @@
 {
   "rewrites": [
-    { "source": "/((?!assets/|sw\\.js|manifest\\.webmanifest|offline\\.html|favicon\\.svg|icon-.*\\.svg|tessdata/).*)", "destination": "/index.html" }
+    { "source": "/((?!assets/|sw\\.js|manifest\\.webmanifest|offline\\.html|.*\\.svg|.*\\.png|tessdata/).*)", "destination": "/index.html" }
   ],
   "headers": [
     {
